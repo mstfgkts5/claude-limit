@@ -26,6 +26,8 @@ import pystray
 import webview
 from PIL import Image, ImageDraw, ImageFont
 
+from popup_tk import Popup
+
 APP = "ClaudeLimit"
 HERE = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / APP
@@ -231,7 +233,6 @@ def make_icon(number, worst):
 
 # ---------------------------------------------------- görev çubuğu görünürlüğü
 CLAUDE_TITLE = "Claude Limit · Claude hesabına giriş"
-POPUP_TITLE = "Claude limitleri"
 
 
 def set_taskbar_button(title, visible, hide_now=False):
@@ -254,36 +255,6 @@ def set_taskbar_button(title, visible, hide_now=False):
             user32.ShowWindow(hwnd, 0)  # SW_HIDE
     except Exception:
         log.exception("görev çubuğu ayarı yapılamadı")
-
-
-def place_bottom_right(title, margin=12):
-    """Pencereyi, görev çubuğu hariç çalışma alanının sağ altına taşır ve öne getirir.
-    Konum Windows API ile hesaplandığı için ekran ölçeklendirmesinde (%125, %150) de doğru çalışır."""
-    if os.name != "nt":
-        return False
-    try:
-        user32 = ctypes.windll.user32
-        hwnd = user32.FindWindowW(None, title)
-        if not hwnd:
-            return False
-
-        class RECT(ctypes.Structure):
-            _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
-                        ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
-
-        work, r = RECT(), RECT()
-        user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(work), 0)  # SPI_GETWORKAREA
-        user32.GetWindowRect(hwnd, ctypes.byref(r))
-        w, h = r.right - r.left, r.bottom - r.top
-        x, y = work.right - w - margin, work.bottom - h - margin
-        HWND_TOPMOST, SWP_NOSIZE, SWP_SHOWWINDOW = -1, 0x0001, 0x0040
-        user32.SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW)
-        user32.SetForegroundWindow(hwnd)
-        log.info("popup konumu: %s,%s (%sx%s), çalışma alanı %s,%s", x, y, w, h, work.right, work.bottom)
-        return True
-    except Exception:
-        log.exception("popup konumlandırılamadı")
-        return False
 
 
 # ------------------------------------------------------------ Windows ile başlat
@@ -335,7 +306,7 @@ class Api:
         self._app.wake.set()
 
     def hide_popup(self):
-        self._app.hide_popup()
+        self._app.popup.hide()
 
     def open_usage_page(self):
         webbrowser.open(USAGE_PAGE)
@@ -346,7 +317,6 @@ class Api:
 
 # -------------------------------------------------------------------- uygulama
 class App:
-    POPUP_W = 360
 
     def __init__(self):
         self.cfg = load_config()
@@ -356,8 +326,8 @@ class App:
         self.first_load = threading.Event()
         self.running = True
         self.login_mode = False
-        self.popup = None
-        self.popup_visible = False
+        self.popup = Popup(on_refresh=self.wake.set, on_open_usage=lambda: webbrowser.open(USAGE_PAGE),
+                           on_login=self.enter_login, log=log)
         self.notified = set()
         self.lock = threading.Lock()
 
@@ -400,12 +370,6 @@ class App:
         if self.login_mode:
             self.login_mode = False
             threading.Thread(target=lambda: self.claude_win.load_url(DATA_URL), daemon=True).start()
-        return False
-
-    def _on_popup_closing(self):
-        if not self.running:
-            return True
-        threading.Thread(target=self.hide_popup, daemon=True).start()
         return False
 
     # --- veri döngüsü
@@ -500,65 +464,7 @@ class App:
                     left = fmt_left(parse_time(l["resets_at"]))
                     parts.append(f"{name} %{round(l['util'])}" + (f" ({left})" if left else ""))
             self.icon.title = (" · ".join(parts) or "Claude Limit")[:127]
-        if self.popup is not None and self.popup_visible:
-            self._push_state()
-
-    def _push_state(self):
-        try:
-            self.popup.evaluate_js("render(%s)" % json.dumps(self.state, ensure_ascii=False))
-        except Exception as e:
-            log.warning("popup güncellenemedi: %s", e)
-
-    def _popup_geometry(self):
-        rows = max(1, len(self.state["limits"])) + (1 if self.state.get("extra") else 0)
-        h = min(640, 130 + rows * 78)
-        try:
-            s = webview.screens[0]
-            x, y = s.width - self.POPUP_W - 12, s.height - h - 60
-        except Exception:
-            x, y = 100, 100
-        return self.POPUP_W, h, x, y
-
-    def show_popup(self):
-        w, h, x, y = self._popup_geometry()
-        if self.popup is None:
-            html = (HERE / "popup.html").read_text(encoding="utf-8")
-            self.popup = webview.create_window(
-                POPUP_TITLE, html=html, js_api=self.api, width=w, height=h, x=x, y=y,
-                frameless=True, easy_drag=False, on_top=True, resizable=False, background_color="#1f1f1f",
-            )
-            self.popup.events.closing += self._on_popup_closing
-            self.popup.events.loaded += self._on_popup_loaded
-        else:
-            try:
-                self.popup.resize(w, h)
-                self.popup.show()
-            except Exception:
-                log.exception("popup gösterilemedi")
-            place_bottom_right(POPUP_TITLE)
-            self._push_state()
-        self.popup_visible = True
-
-    def _on_popup_loaded(self):
-        set_taskbar_button(POPUP_TITLE, False)
-        if os.name == "nt":  # stil değişikliğinin görev çubuğuna yansıması için gizle-göster
-            try:
-                hwnd = ctypes.windll.user32.FindWindowW(None, POPUP_TITLE)
-                if hwnd and self.popup_visible:
-                    ctypes.windll.user32.ShowWindow(hwnd, 0)
-                    ctypes.windll.user32.ShowWindow(hwnd, 5)
-            except Exception:
-                pass
-        place_bottom_right(POPUP_TITLE)
-        self._push_state()
-
-    def hide_popup(self):
-        if self.popup is not None:
-            try:
-                self.popup.hide()
-            except Exception:
-                pass
-        self.popup_visible = False
+        self.popup.update(self.state)
 
     def enter_login(self, notify=False):
         self.login_mode = True
@@ -576,11 +482,8 @@ class App:
     # --- menü
     def _menu_toggle_popup(self, *_):
         try:
-            log.info("simgeye tıklandı (popup %s)", "açık" if self.popup_visible else "kapalı")
-            if self.popup_visible:
-                self.hide_popup()
-            else:
-                self.show_popup()
+            log.info("simgeye tıklandı")
+            self.popup.toggle()
         except Exception:
             log.exception("popup açılamadı")
 
