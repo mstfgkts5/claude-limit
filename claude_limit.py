@@ -229,6 +229,33 @@ def make_icon(number, worst):
     return img
 
 
+# ---------------------------------------------------- görev çubuğu görünürlüğü
+CLAUDE_TITLE = "Claude Limit · Claude hesabına giriş"
+POPUP_TITLE = "Claude limitleri"
+
+
+def set_taskbar_button(title, visible, hide_now=False):
+    """Pencerenin görev çubuğunda düğme göstermesini aç/kapat (yalnızca Windows)."""
+    if os.name != "nt":
+        return
+    try:
+        user32 = ctypes.windll.user32
+        hwnd = user32.FindWindowW(None, title)
+        if not hwnd:
+            return
+        GWL_EXSTYLE, WS_EX_TOOLWINDOW, WS_EX_APPWINDOW = -20, 0x00000080, 0x00040000
+        style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        if visible:
+            style = (style & ~WS_EX_TOOLWINDOW) | WS_EX_APPWINDOW
+        else:
+            style = (style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW
+        user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style)
+        if hide_now:
+            user32.ShowWindow(hwnd, 0)  # SW_HIDE
+    except Exception:
+        log.exception("görev çubuğu ayarı yapılamadı")
+
+
 # ------------------------------------------------------------ Windows ile başlat
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
