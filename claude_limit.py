@@ -256,6 +256,36 @@ def set_taskbar_button(title, visible, hide_now=False):
         log.exception("görev çubuğu ayarı yapılamadı")
 
 
+def place_bottom_right(title, margin=12):
+    """Pencereyi, görev çubuğu hariç çalışma alanının sağ altına taşır ve öne getirir.
+    Konum Windows API ile hesaplandığı için ekran ölçeklendirmesinde (%125, %150) de doğru çalışır."""
+    if os.name != "nt":
+        return False
+    try:
+        user32 = ctypes.windll.user32
+        hwnd = user32.FindWindowW(None, title)
+        if not hwnd:
+            return False
+
+        class RECT(ctypes.Structure):
+            _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
+                        ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+        work, r = RECT(), RECT()
+        user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(work), 0)  # SPI_GETWORKAREA
+        user32.GetWindowRect(hwnd, ctypes.byref(r))
+        w, h = r.right - r.left, r.bottom - r.top
+        x, y = work.right - w - margin, work.bottom - h - margin
+        HWND_TOPMOST, SWP_NOSIZE, SWP_SHOWWINDOW = -1, 0x0001, 0x0040
+        user32.SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW)
+        user32.SetForegroundWindow(hwnd)
+        log.info("popup konumu: %s,%s (%sx%s), çalışma alanı %s,%s", x, y, w, h, work.right, work.bottom)
+        return True
+    except Exception:
+        log.exception("popup konumlandırılamadı")
+        return False
+
+
 # ------------------------------------------------------------ Windows ile başlat
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
@@ -502,10 +532,10 @@ class App:
         else:
             try:
                 self.popup.resize(w, h)
-                self.popup.move(x, y)
                 self.popup.show()
             except Exception:
                 log.exception("popup gösterilemedi")
+            place_bottom_right(POPUP_TITLE)
             self._push_state()
         self.popup_visible = True
 
@@ -519,6 +549,7 @@ class App:
                     ctypes.windll.user32.ShowWindow(hwnd, 5)
             except Exception:
                 pass
+        place_bottom_right(POPUP_TITLE)
         self._push_state()
 
     def hide_popup(self):
@@ -544,10 +575,14 @@ class App:
 
     # --- menü
     def _menu_toggle_popup(self, *_):
-        if self.popup_visible:
-            self.hide_popup()
-        else:
-            self.show_popup()
+        try:
+            log.info("simgeye tıklandı (popup %s)", "açık" if self.popup_visible else "kapalı")
+            if self.popup_visible:
+                self.hide_popup()
+            else:
+                self.show_popup()
+        except Exception:
+            log.exception("popup açılamadı")
 
     def _menu_autostart(self, *_):
         try:
