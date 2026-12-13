@@ -332,7 +332,7 @@ class App:
         self.lock = threading.Lock()
 
         self.claude_win = webview.create_window(
-            "Claude Limit · Claude hesabına giriş", DATA_URL, js_api=self.api,
+            CLAUDE_TITLE, DATA_URL, js_api=self.api,
             width=480, height=720, minimized=True,
         )
         self.claude_win.events.loaded += self._on_claude_loaded
@@ -359,6 +359,7 @@ class App:
                 self.claude_win.hide()
             except Exception:
                 pass
+            set_taskbar_button(CLAUDE_TITLE, False, hide_now=True)
         self.first_load.set()
 
     def _on_claude_closing(self):
@@ -422,6 +423,7 @@ class App:
             log.info("giriş başarılı")
             try:
                 self.claude_win.hide()
+                set_taskbar_button(CLAUDE_TITLE, False, hide_now=True)
                 self.claude_win.load_url(DATA_URL)
             except Exception:
                 pass
@@ -492,11 +494,11 @@ class App:
         if self.popup is None:
             html = (HERE / "popup.html").read_text(encoding="utf-8")
             self.popup = webview.create_window(
-                "Claude limitleri", html=html, js_api=self.api, width=w, height=h, x=x, y=y,
+                POPUP_TITLE, html=html, js_api=self.api, width=w, height=h, x=x, y=y,
                 frameless=True, easy_drag=False, on_top=True, resizable=False, background_color="#1f1f1f",
             )
             self.popup.events.closing += self._on_popup_closing
-            self.popup.events.loaded += self._push_state
+            self.popup.events.loaded += self._on_popup_loaded
         else:
             try:
                 self.popup.resize(w, h)
@@ -506,6 +508,18 @@ class App:
                 log.exception("popup gösterilemedi")
             self._push_state()
         self.popup_visible = True
+
+    def _on_popup_loaded(self):
+        set_taskbar_button(POPUP_TITLE, False)
+        if os.name == "nt":  # stil değişikliğinin görev çubuğuna yansıması için gizle-göster
+            try:
+                hwnd = ctypes.windll.user32.FindWindowW(None, POPUP_TITLE)
+                if hwnd and self.popup_visible:
+                    ctypes.windll.user32.ShowWindow(hwnd, 0)
+                    ctypes.windll.user32.ShowWindow(hwnd, 5)
+            except Exception:
+                pass
+        self._push_state()
 
     def hide_popup(self):
         if self.popup is not None:
@@ -517,6 +531,7 @@ class App:
 
     def enter_login(self, notify=False):
         self.login_mode = True
+        set_taskbar_button(CLAUDE_TITLE, True)
         try:
             self.claude_win.load_url(LOGIN_URL)
             self.claude_win.show()
@@ -576,6 +591,11 @@ if __name__ == "__main__":
     if already_running():
         sys.exit(0)
     log.info("başlatıldı")
+    if os.name == "nt":
+        try:  # Windows bu uygulamayı Python/IDLE ile gruplamasın
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ClaudeLimit.Tray")
+        except Exception:
+            pass
     try:
         App().run()
     except Exception:
