@@ -19,3 +19,7 @@ Ayrıntılar için `BENIOKU.txt`. Sorun olursa `hata_ayikla.bat` ile çalıştı
 ## Notlar
 
 Veri, claude.ai/settings/usage sayfasını besleyen resmi olmayan kaynaktan kullanıcının kendi oturumuyla alınır. Giriş bilgileri yalnızca bilgisayardaki `%LOCALAPPDATA%\ClaudeLimit` profilinde saklanır; depoda hiçbir kişisel veri yoktur. Anthropic bu kaynağı değiştirirse güncelleme gerekebilir. Bu proje Anthropic ile ilişkili değildir.
+
+## Lisans
+
+MIT. Ayrıntılar için `LICENSE` dosyasına bakın.
