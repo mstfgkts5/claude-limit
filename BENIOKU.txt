@@ -1,0 +1,23 @@
+CLAUDE LIMIT - Claude kullanim limitlerini gorev cubugunda gosterir
+
+KURULUM
+1. Bu klasoru kalici bir yere cikar (ornegin Belgeler\ClaudeLimit).
+2. kur.bat dosyasina cift tikla. Gerekli paketleri kurar ve uygulamayi baslatir.
+3. Acilan pencereden Claude hesabina giris yap. Giris bir kez yapilir, sonra pencere kendiliginden gizlenir.
+4. Simgeye sag tikla > "Windows ile baslat" secenegini isaretle.
+
+KULLANIM
+- Simgedeki sayi: 5 saatlik oturumun yuzdesi. Renk en kritik limite gore degisir
+  (yesil <%50, sari <%80, turuncu <%95, kirmizi).
+- Simgenin uzerine gel: kisa ozet. Sol tik: tum limitler ve sifirlanma sayaclari.
+- %80 ve %95'te Windows bildirimi gelir.
+- Simge gorunmuyorsa: Gorev cubugu ayarlari > Diger sistem tepsisi simgeleri > ClaudeLimit'i ac.
+
+AYARLAR
+%LOCALAPPDATA%\ClaudeLimit\ayarlar.json  (yenileme suresi, uyari esikleri, bildirimler)
+Kayit dosyasi: %LOCALAPPDATA%\ClaudeLimit\log.txt
+Sorun olursa hata_ayikla.bat ile calistirip mesaji paylas.
+
+NOT
+Veri, claude.ai/settings/usage sayfasini besleyen resmi olmayan kaynaktan kendi oturumunla alinir.
+Giris bilgilerin sadece bu bilgisayarda kalir. Anthropic bu kaynagi degistirirse uygulama guncelleme gerektirebilir.
