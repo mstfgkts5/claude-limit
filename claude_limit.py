@@ -528,7 +528,12 @@ def already_running():
 if __name__ == "__main__":
     if already_running():
         sys.exit(0)
-    log.info("başlatıldı")
+    log.info("başlatıldı: %s", Path(__file__).resolve())
+    try:  # klasör taşındıysa "Windows ile başlat" kaydını yeni konuma güncelle
+        if autostart_enabled():
+            set_autostart(True)
+    except Exception:
+        log.exception("başlangıç kaydı güncellenemedi")
     if os.name == "nt":
         try:  # Windows bu uygulamayı Python/IDLE ile gruplamasın
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ClaudeLimit.Tray")
