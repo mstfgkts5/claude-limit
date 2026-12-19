@@ -2,6 +2,8 @@
 
 Claude kullanım limitlerini (5 saatlik oturum, haftalık, Fable) Windows görev çubuğunda canlı gösteren küçük bir tepsi uygulaması.
 
+![Claude Limit açılır penceresi](docs/ekran.png)
+
 - Simgedeki sayı: 5 saatlik oturumun yüzdesi. Renk en kritik limite göre değişir.
 - Sol tık: tüm limitler, sıfırlanma sayaçları ve tempo çizgisi.
 - %80 ve %95'te Windows bildirimi.
